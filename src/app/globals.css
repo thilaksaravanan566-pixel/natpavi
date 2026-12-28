@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #fffdf7;
+    color: #12201b;
+  }
+
+  body {
+    background-color: #fffdf7;
+    color: #12201b;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-cormorant), Georgia, serif;
+    letter-spacing: 0.01em;
+  }
+
+  ::selection {
+    background-color: rgba(212, 175, 55, 0.28);
+    color: #022c22;
+  }
+}
+
+@layer components {
+  .gold-hairline {
+    background: linear-gradient(
+      90deg,
+      rgba(212, 175, 55, 0) 0%,
+      rgba(212, 175, 55, 0.65) 50%,
+      rgba(212, 175, 55, 0) 100%
+    );
+    height: 1px;
+  }
+
+  .btn-luxury-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm bg-gold px-7 py-3 text-xs font-medium uppercase tracking-editorial text-emerald-deep transition-all duration-300 hover:bg-gold-champagne hover:shadow-gold active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-luxury-emerald {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm bg-emerald-brand px-7 py-3 text-xs font-medium uppercase tracking-editorial text-ivory transition-all duration-300 hover:bg-emerald-deep hover:shadow-luxury active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-luxury-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm border border-gold/70 bg-transparent px-7 py-3 text-xs font-medium uppercase tracking-editorial text-emerald-deep transition-all duration-300 hover:border-emerald-brand hover:bg-emerald-brand hover:text-ivory disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-luxury-outline-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm border border-gold-champagne/75 bg-transparent px-7 py-3 text-xs font-medium uppercase tracking-editorial text-ivory transition-all duration-300 hover:bg-gold hover:border-gold hover:text-emerald-deep;
+  }
+
+  .editorial-eyebrow {
+    @apply text-[11px] font-medium uppercase tracking-luxury text-gold-muted;
+  }
+
+  .luxury-input {
+    @apply w-full rounded-sm border border-emerald-brand/20 bg-white px-4 py-2.5 text-sm text-ink placeholder:text-ink/40 transition-colors focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold/40;
+  }
+
+  .luxury-card {
+    @apply rounded-sm border border-gold/20 bg-white shadow-card;
+  }
+
+  .header-silk-surface {
+    background-color: #022c22;
+    background-image:
+      radial-gradient(
+        ellipse 62% 110% at 50% 45%,
+        rgba(2, 44, 34, 0.28) 0%,
+        rgba(2, 44, 34, 0.56) 100%
+      ),
+      linear-gradient(
+        115deg,
+        rgba(2, 44, 34, 0.58) 0%,
+        rgba(6, 78, 59, 0.22) 38%,
+        rgba(6, 78, 59, 0.14) 55%,
+        rgba(2, 44, 34, 0.55) 100%
+      ),
+      url('/images/header-silk-bg.jpg');
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
+  .header-silk-surface-scrolled {
+    background-image:
+      radial-gradient(
+        ellipse 68% 120% at 50% 50%,
+        rgba(2, 44, 34, 0.42) 0%,
+        rgba(2, 44, 34, 0.72) 100%
+      ),
+      linear-gradient(
+        115deg,
+        rgba(2, 44, 34, 0.68) 0%,
+        rgba(6, 78, 59, 0.32) 48%,
+        rgba(2, 44, 34, 0.68) 100%
+      ),
+      url('/images/header-silk-bg.jpg');
+  }
+}
+
+/* Custom subtle scrollbars for filter panels */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f9f5eb;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(6, 78, 59, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.6);
+}

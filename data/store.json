@@ -1,0 +1,347 @@
+{
+  "categories": [
+    {
+      "id": "cat-sarees",
+      "name": "Sarees",
+      "slug": "sarees",
+      "description": "Handwoven Kanjeevaram, tissue, and Banarasi silk drapes.",
+      "imageUrl": "/images/editorial/cat-sarees.jpg",
+      "displayOrder": 1,
+      "isFeatured": true
+    },
+    {
+      "id": "cat-kurtis",
+      "name": "Kurtis",
+      "slug": "kurtis",
+      "description": "Refined Chanderi, mulberry silk, and embroidered kurtis.",
+      "imageUrl": "/images/editorial/cat-kurtis.jpg",
+      "displayOrder": 2,
+      "isFeatured": true
+    },
+    {
+      "id": "cat-salwar-suits",
+      "name": "Salwar Suits",
+      "slug": "salwar-suits",
+      "description": "Regal Anarkalis, straight suits, and organza dupatta sets.",
+      "imageUrl": "/images/editorial/cat-salwar-suits.jpg",
+      "displayOrder": 3,
+      "isFeatured": true
+    },
+    {
+      "id": "cat-western-wear",
+      "name": "Western Wear",
+      "slug": "western-wear",
+      "description": "Modern tailored silhouettes with effortless luxury polish.",
+      "imageUrl": "/images/editorial/cat-western-dresses.jpg",
+      "displayOrder": 4,
+      "isFeatured": true
+    },
+    {
+      "id": "cat-tops",
+      "name": "Tops",
+      "slug": "tops",
+      "description": "Elevated silk tops, draped silhouettes, and evening separates.",
+      "imageUrl": "/images/editorial/cat-coord-party.jpg",
+      "displayOrder": 5,
+      "isFeatured": false
+    },
+    {
+      "id": "cat-co-ord-sets",
+      "name": "Co-ord Sets",
+      "slug": "co-ord-sets",
+      "description": "Architectural silk two-piece sets in ivory and emerald.",
+      "imageUrl": "/images/editorial/cat-coord-party.jpg",
+      "displayOrder": 6,
+      "isFeatured": true
+    },
+    {
+      "id": "cat-accessories",
+      "name": "Accessories",
+      "slug": "accessories",
+      "description": "Hand-beaded potli clutches, silk stoles, and gold-toned accents.",
+      "imageUrl": "/images/editorial/cat-accessories.jpg",
+      "displayOrder": 7,
+      "isFeatured": true
+    }
+  ],
+  "products": [
+    {
+      "id": "prod-1",
+      "name": "Emerald Kanjeevaram Zari Silk Saree",
+      "slug": "emerald-kanjeevaram-zari-silk-saree",
+      "description": "Demo catalog showcase: A rich emerald green silk saree finished with delicate antique metallic gold zari borders and a traditional woven pallu. Designed for weddings, heirloom gifting, and festive evenings. Includes unstitched matching blouse piece.",
+      "priceInr": 18500,
+      "discountPriceInr": 15999,
+      "categorySlug": "sarees",
+      "categoryName": "Sarees",
+      "images": [
+        "/images/editorial/cat-sarees.jpg",
+        "/images/editorial/hero-editorial.jpg"
+      ],
+      "sizes": [
+        "Free Size"
+      ],
+      "colors": [
+        "Emerald",
+        "Gold"
+      ],
+      "fabricDetails": "Pure Mulberry Kanjeevaram Silk with antique zari weave. Dry clean only.",
+      "stockQuantity": 12,
+      "sku": "NTP-SAR-001-DEMO",
+      "isFeatured": true,
+      "isNewArrival": true,
+      "isBestSeller": true,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "prod-2",
+      "name": "Ivory Chanderi Embroidered Kurti Set",
+      "slug": "ivory-chanderi-embroidered-kurti-set",
+      "description": "Demo catalog showcase: Luminous ivory Chanderi silk kurti accented with refined champagne gold threadwork, paired with a scalloped organza dupatta and tapered silk bottoms.",
+      "priceInr": 6800,
+      "discountPriceInr": 5799,
+      "categorySlug": "kurtis",
+      "categoryName": "Kurtis",
+      "images": [
+        "/images/editorial/cat-kurtis.jpg"
+      ],
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "colors": [
+        "Ivory",
+        "Champagne"
+      ],
+      "fabricDetails": "Chanderi Silk blend with soft cotton-mul lining and organza dupatta.",
+      "stockQuantity": 18,
+      "sku": "NTP-KUR-002-DEMO",
+      "isFeatured": true,
+      "isNewArrival": true,
+      "isBestSeller": true,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "prod-3",
+      "name": "Royal Forest Anarkali Salwar Suit",
+      "slug": "royal-forest-anarkali-salwar-suit",
+      "description": "Demo catalog showcase: Flowing floor-length Anarkali crafted in deep forest emerald silk with slender gold zari edging and a whisper-light sheer organza dupatta.",
+      "priceInr": 12400,
+      "discountPriceInr": 10999,
+      "categorySlug": "salwar-suits",
+      "categoryName": "Salwar Suits",
+      "images": [
+        "/images/editorial/cat-salwar-suits.jpg"
+      ],
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "colors": [
+        "Deep Green",
+        "Emerald",
+        "Gold"
+      ],
+      "fabricDetails": "Handloom Silk Anarkali with zari trim and pure organza dupatta.",
+      "stockQuantity": 9,
+      "sku": "NTP-SLW-003-DEMO",
+      "isFeatured": true,
+      "isNewArrival": true,
+      "isBestSeller": false,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "prod-5",
+      "name": "Champagne Tissue Silk Saree",
+      "slug": "champagne-tissue-silk-saree",
+      "description": "Demo catalog showcase: Ethereal champagne gold tissue silk saree framed with a slender emerald green and antique gold border for understated bridal and cocktail elegance.",
+      "priceInr": 15200,
+      "discountPriceInr": 13499,
+      "categorySlug": "sarees",
+      "categoryName": "Sarees",
+      "images": [
+        "/images/editorial/prod-saree-champagne.jpg"
+      ],
+      "sizes": [
+        "Free Size"
+      ],
+      "colors": [
+        "Champagne",
+        "Gold",
+        "Emerald"
+      ],
+      "fabricDetails": "Pure Tissue Organza Silk with woven zari selvedge.",
+      "stockQuantity": 10,
+      "sku": "NTP-SAR-005-DEMO",
+      "isFeatured": true,
+      "isNewArrival": true,
+      "isBestSeller": true,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "prod-7",
+      "name": "Ivory Silk Tailored Co-ord Set",
+      "slug": "ivory-silk-tailored-co-ord-set",
+      "description": "Demo catalog showcase: Contemporary two-piece ivory silk ensemble featuring gold-embroidered cuffs and fluid wide-leg trousers. Seamlessly transitions from gallery brunches to evening cocktails.",
+      "priceInr": 8400,
+      "discountPriceInr": null,
+      "categorySlug": "co-ord-sets",
+      "categoryName": "Co-ord Sets",
+      "images": [
+        "/images/editorial/cat-coord-party.jpg"
+      ],
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "colors": [
+        "Ivory",
+        "Pearl"
+      ],
+      "fabricDetails": "Pure Crêpe de Chine Silk with concealed zip fastening.",
+      "stockQuantity": 15,
+      "sku": "NTP-CRD-007-DEMO",
+      "isFeatured": false,
+      "isNewArrival": true,
+      "isBestSeller": false,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "prod-9",
+      "name": "Heirloom Pearl & Zari Potli Clutch",
+      "slug": "heirloom-pearl-zari-potli-clutch",
+      "description": "Demo catalog showcase: Hand-beaded champagne gold silk potli clutch accented with seed-pearl tassels and silk braided drawstring.",
+      "priceInr": 3600,
+      "discountPriceInr": 2999,
+      "categorySlug": "accessories",
+      "categoryName": "Accessories",
+      "images": [
+        "/images/editorial/cat-accessories.jpg"
+      ],
+      "sizes": [
+        "One Size"
+      ],
+      "colors": [
+        "Gold",
+        "Champagne",
+        "Pearl"
+      ],
+      "fabricDetails": "Raw Silk exterior with satin lining and artisan pearl beadwork.",
+      "stockQuantity": 24,
+      "sku": "NTP-ACC-009-DEMO",
+      "isFeatured": false,
+      "isNewArrival": true,
+      "isBestSeller": true,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "prod-12",
+      "name": "Midnight Emerald Party Silk Top",
+      "slug": "midnight-emerald-party-silk-top",
+      "description": "Demo catalog showcase: Sculptural satin-silk blouse featuring a softly draped collar and understated button cuff for effortless evening dressing.",
+      "priceInr": 3900,
+      "discountPriceInr": 3299,
+      "categorySlug": "tops",
+      "categoryName": "Tops",
+      "images": [
+        "/images/editorial/prod-gown-velvet.jpg"
+      ],
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L"
+      ],
+      "colors": [
+        "Emerald",
+        "Ivory"
+      ],
+      "fabricDetails": "Satin-finish Silk blend.",
+      "stockQuantity": 19,
+      "sku": "NTP-TOP-012-DEMO",
+      "isFeatured": false,
+      "isNewArrival": true,
+      "isBestSeller": false,
+      "isDemo": true,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "banners": [
+    {
+      "id": "banner-hero",
+      "title": "Elegance in Every Thread.",
+      "subtitle": "அழகில் ஒரு நட்பு, ஆடையில் ஒரு தனித்துவம்!",
+      "ctaLabel": "Shop Now",
+      "ctaHref": "/shop",
+      "imageUrl": "/images/editorial/hero-editorial.jpg",
+      "placement": "hero",
+      "isActive": true,
+      "displayOrder": 1
+    },
+    {
+      "id": "banner-promo-1",
+      "title": "The Heritage Silk Edit",
+      "subtitle": "Handwoven emerald Kanjeevaram & tissue silk drapes crafted for life’s grandest moments.",
+      "ctaLabel": "Explore Sarees",
+      "ctaHref": "/shop?category=sarees",
+      "imageUrl": "/images/editorial/banner-editorial-1.jpg",
+      "placement": "promo_primary",
+      "isActive": true,
+      "displayOrder": 2
+    },
+    {
+      "id": "banner-promo-2",
+      "title": "Private Bridal Appointments",
+      "subtitle": "Experience curated styling and bespoke fittings inside our flagship boutique.",
+      "ctaLabel": "Visit Our Store",
+      "ctaHref": "/visit-store",
+      "imageUrl": "/images/editorial/cat-lehenga-bridal.jpg",
+      "placement": "promo_secondary",
+      "isActive": true,
+      "displayOrder": 3
+    }
+  ],
+  "settings": {
+    "brandName": "NATPAVI BOUTIQUE",
+    "tagline": "Elegance in Every Thread.",
+    "announcementText": "Complimentary Insured Pan-India Shipping on Orders Above ₹4,999  •  Demo Boutique Storefront",
+    "whatsappNumber": "",
+    "contactEmail": "concierge@natpaviboutique.example",
+    "contactPhone": "6381179280",
+    "boutiqueAddress": "Door No, First Floor, 508/2, Dr.Nanjappa Road, Veeraboyar Colony, Ram Nagar, Gandhipuram, Coimbatore, Tamil Nadu 641009",
+    "storeHours": "Monday – Sunday: 10:30 AM – 8:30 PM (Placeholder)",
+    "mapsEmbedUrl": "",
+    "mapsDirectionsUrl": "",
+    "instagramHandle": "@natpaviboutique",
+    "codEnabled": true,
+    "freeShippingThresholdInr": 4999,
+    "flatShippingFeeInr": 199
+  },
+  "orders": [],
+  "customers": [],
+  "newsletter": [],
+  "contacts": []
+}

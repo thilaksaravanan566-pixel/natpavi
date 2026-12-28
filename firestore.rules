@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All storefront and admin reads/writes flow through authenticated Next.js
+    // server routes using the Firebase Admin SDK (which bypasses client rules).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

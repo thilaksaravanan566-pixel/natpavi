@@ -1,0 +1,50 @@
+# Firebase App Hosting configuration for NATPAVI BOUTIQUE (Next.js App Router)
+# Docs: https://firebase.google.com/docs/app-hosting/configure
+
+runConfig:
+  minInstances: 0
+  maxInstances: 4
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  # Canonical domain once connected in Firebase App Hosting -> Custom domains
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://natpaviboutique.com
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Optional: override if your storage bucket differs from <project-id>.firebasestorage.app
+  # - variable: FIREBASE_STORAGE_BUCKET
+  #   value: your-project-id.firebasestorage.app
+  #   availability:
+  #     - RUNTIME
+
+  # Admin credentials & session secret
+  # Recommended: store secrets in Cloud Secret Manager with:
+  #   firebase apphosting:secrets:set ADMIN_SESSION_SECRET
+  #   firebase apphosting:secrets:set ADMIN_EMAIL
+  #   firebase apphosting:secrets:set ADMIN_PASSWORD
+  # Then reference them with `secret: SECRET_NAME` instead of plaintext `value`.
+  - variable: ADMIN_EMAIL
+    value: admin@natpaviboutique.example
+    availability:
+      - RUNTIME
+
+  # Razorpay & optional storefront defaults (uncomment & set or reference secrets)
+  # - variable: NEXT_PUBLIC_RAZORPAY_KEY_ID
+  #   value: rzp_test_xxx
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  # - variable: RAZORPAY_KEY_SECRET
+  #   secret: RAZORPAY_KEY_SECRET
+  #   availability:
+  #     - RUNTIME
+  # - variable: NEXT_PUBLIC_WHATSAPP_NUMBER
+  #   value: "91XXXXXXXXXX"
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
