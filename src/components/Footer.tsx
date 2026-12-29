@@ -6,9 +6,10 @@ import { Instagram, Mail, MapPin, Phone, Clock, CheckCircle2 } from 'lucide-reac
 import { BrandLogo } from './BrandLogo';
 import { useStore } from './StoreProvider';
 import { buildWhatsAppUrl } from '@/lib/format';
+import { subscribeNewsletter } from '@/lib/spark-store';
 
 export function Footer() {
-  const { settings, isFirebaseActive } = useStore();
+  const { settings } = useStore();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [msg, setMsg] = useState('');
@@ -24,23 +25,13 @@ export function Footer() {
     setStatus('loading');
     setMsg('');
     try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus('error');
-        setMsg(data.error || 'Subscription failed.');
-      } else {
-        setStatus('success');
-        setMsg(data.message || 'Welcome to the Natpavi private list.');
-        setEmail('');
-      }
-    } catch {
+      await subscribeNewsletter(email);
+      setStatus('success');
+      setMsg('Welcome to the Natpavi private list.');
+      setEmail('');
+    } catch (err) {
       setStatus('error');
-      setMsg('Unable to subscribe right now.');
+      setMsg(err instanceof Error ? err.message : 'Unable to subscribe right now.');
     }
   }
 
@@ -51,7 +42,7 @@ export function Footer() {
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-5">
             <Link href="/" className="inline-block">
-              <BrandLogo heightClass="h-24 md:h-28" variant="footer" />
+              <BrandLogo widthClass="w-36 md:w-44" variant="footer" />
             </Link>
             <p className="font-serif text-lg italic text-gold-champagne">
               {settings.tagline}
@@ -99,6 +90,7 @@ export function Footer() {
               <li><Link href="/shop?category=kurtis" className="hover:text-gold-champagne transition-colors">Kurtis</Link></li>
               <li><Link href="/shop?category=salwar-suits" className="hover:text-gold-champagne transition-colors">Salwar Suits</Link></li>
               <li><Link href="/shop?category=western-wear" className="hover:text-gold-champagne transition-colors">Western Wear</Link></li>
+              <li><Link href="/shop?category=tops" className="hover:text-gold-champagne transition-colors">Tops</Link></li>
               <li><Link href="/shop?category=co-ord-sets" className="hover:text-gold-champagne transition-colors">Co-ord Sets</Link></li>
               <li><Link href="/shop?category=accessories" className="hover:text-gold-champagne transition-colors">Accessories</Link></li>
             </ul>
@@ -196,14 +188,7 @@ export function Footer() {
         <div className="flex flex-col items-center justify-between gap-4 text-[11px] text-ivory/60 sm:flex-row">
           <p>© {new Date().getFullYear()} {settings.brandName}. All rights reserved.</p>
           <p className="text-center sm:text-right">
-            {isFirebaseActive ? (
-              <>Connected to Firebase Cloud Firestore &amp; Storage • Manage store via Admin Dashboard</>
-            ) : (
-              <>
-                Local demo mode active • Configure Firebase, Razorpay &amp; boutique details via Admin Dashboard &amp;{' '}
-                <code className="text-gold-champagne/80">.env.local</code>
-              </>
-            )}
+            Powered by Firebase Spark • Configure store details, WhatsApp &amp; Razorpay Payment Link in Admin
           </p>
         </div>
       </div>

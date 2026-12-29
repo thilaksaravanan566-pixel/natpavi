@@ -1,19 +1,19 @@
 import type { MetadataRoute } from 'next';
-import { getCategories, getProducts } from '@/lib/store';
+import { SEED_CATEGORIES, SEED_PRODUCTS } from '@/lib/seed-data';
 
-export const dynamic = 'force-dynamic';
+export const dynamic = 'force-static';
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+export default function sitemap(): MetadataRoute.Sitemap {
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://natpavi.in';
   const staticRoutes = [
     '',
-    '/shop',
-    '/about',
-    '/contact',
-    '/visit-store',
-    '/track-order',
-    '/wishlist',
-    '/cart',
+    '/shop/',
+    '/about/',
+    '/contact/',
+    '/visit-store/',
+    '/track-order/',
+    '/wishlist/',
+    '/cart/',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
@@ -21,20 +21,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: route === '' ? 1 : 0.8,
   }));
 
-  const [categoryList, productList] = await Promise.all([
-    getCategories(),
-    getProducts(),
-  ]);
-
-  const categories = categoryList.map((cat) => ({
-    url: `${baseUrl}/shop?category=${encodeURIComponent(cat.slug)}`,
+  const categories = SEED_CATEGORIES.map((cat) => ({
+    url: `${baseUrl}/shop/?category=${encodeURIComponent(cat.slug)}`,
     lastModified: new Date(),
     changeFrequency: 'weekly' as const,
     priority: 0.7,
   }));
 
-  const products = productList.map((product) => ({
-    url: `${baseUrl}/products/${encodeURIComponent(product.slug)}`,
+  const products = SEED_PRODUCTS.map((product) => ({
+    url: `${baseUrl}/products/${encodeURIComponent(product.slug)}/`,
     lastModified: new Date(product.updatedAt),
     changeFrequency: 'weekly' as const,
     priority: 0.9,

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Clock, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
-import { getSettings } from '@/lib/store';
+import { SEED_SETTINGS } from '@/lib/seed-data';
 import { buildWhatsAppUrl } from '@/lib/format';
 
 export const metadata: Metadata = {
@@ -10,10 +10,8 @@ export const metadata: Metadata = {
     'Plan your visit to the NATPAVI BOUTIQUE flagship store for personalized styling and bridal fittings.',
 };
 
-export const dynamic = 'force-dynamic';
-
-export default async function VisitStorePage() {
-  const settings = await getSettings();
+export default function VisitStorePage() {
+  const settings = SEED_SETTINGS;
   const waUrl = buildWhatsAppUrl(
     settings.whatsappNumber,
     'Hello NATPAVI BOUTIQUE, I would like to book an in-store styling visit.'
@@ -59,7 +57,7 @@ export default async function VisitStorePage() {
             <h2 className="font-serif text-3xl text-emerald-deep">
               {settings.brandName}
             </h2>
-            <p className="text-xs italic font-serif text-gold-muted text-lg">
+            <p className="italic font-serif text-gold-muted text-lg">
               {settings.tagline}
             </p>
 
@@ -148,9 +146,9 @@ export default async function VisitStorePage() {
                   Google Maps Integration Ready
                 </h3>
                 <p className="mt-3 max-w-md text-sm text-ink/70">
-                  No real boutique location has been set yet. Once you have your official boutique address and Google Maps embed URL, add them inside{' '}
+                  Add your official boutique address and Google Maps embed URL inside{' '}
                   <strong className="text-emerald-deep">Admin Dashboard → Store Settings</strong>{' '}
-                  (or <code className="text-xs bg-white px-1.5 py-0.5 border border-gold/25 rounded-sm">.env.local</code>) and the interactive map will appear here immediately.
+                  and the interactive map will appear here immediately.
                 </p>
               </div>
             )}

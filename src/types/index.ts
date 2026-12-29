@@ -58,6 +58,7 @@ export interface StoreSettings {
   mapsDirectionsUrl: string;
   instagramHandle: string;
   codEnabled: boolean;
+  razorpayPaymentLink?: string;
   freeShippingThresholdInr: number;
   flatShippingFeeInr: number;
 }

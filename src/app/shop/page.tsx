@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { getAllFilterOptions, getCategories, getProducts } from '@/lib/store';
+import { SEED_CATEGORIES, SEED_PRODUCTS } from '@/lib/seed-data';
 import { ShopCatalog } from '@/components/ShopCatalog';
 
 export const metadata: Metadata = {
@@ -9,14 +9,9 @@ export const metadata: Metadata = {
     'Browse luxury Kanjeevaram sarees, embroidered kurtis, salwar suits, tops, co-ord sets, and accessories at NATPAVI BOUTIQUE.',
 };
 
-export const dynamic = 'force-dynamic';
-
-export default async function ShopPage() {
-  const [products, categories, { sizes, colors }] = await Promise.all([
-    getProducts(),
-    getCategories(),
-    getAllFilterOptions(),
-  ]);
+export default function ShopPage() {
+  const sizes = Array.from(new Set(SEED_PRODUCTS.flatMap((p) => p.sizes)));
+  const colors = Array.from(new Set(SEED_PRODUCTS.flatMap((p) => p.colors)));
 
   return (
     <div className="bg-ivory min-h-screen">
@@ -42,8 +37,8 @@ export default async function ShopPage() {
         }
       >
         <ShopCatalog
-          initialProducts={products}
-          categories={categories}
+          initialProducts={SEED_PRODUCTS}
+          categories={SEED_CATEGORIES}
           availableSizes={sizes}
           availableColors={colors}
         />

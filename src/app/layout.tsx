@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import { Cormorant_Garamond, Inter, Tiro_Tamil } from 'next/font/google';
 import './globals.css';
-import { getSettings } from '@/lib/store';
-import { isFirebaseConfigured } from '@/lib/firebase/admin';
-import { getSessionUser } from '@/lib/auth';
+import { SEED_SETTINGS } from '@/lib/seed-data';
 import { StoreProvider } from '@/components/StoreProvider';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -36,7 +34,7 @@ const tiroTamil = Tiro_Tamil({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://natpavi.in'),
   title: {
     default: 'NATPAVI BOUTIQUE — Elegance in Every Thread',
     template: '%s | NATPAVI BOUTIQUE',
@@ -50,7 +48,7 @@ export const metadata: Metadata = {
     'designer kurtis',
     'salwar suits',
     'silk co-ord sets',
-    'luxury boutique',
+    'luxury boutique Coimbatore',
   ],
   openGraph: {
     title: 'NATPAVI BOUTIQUE — Elegance in Every Thread',
@@ -61,25 +59,15 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = 'force-dynamic';
-
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const settings = await getSettings();
-  const user = await getSessionUser();
-  const firebaseActive = isFirebaseConfigured();
-
   return (
     <html lang="en" className={`${cormorant.variable} ${inter.variable} ${tiroTamil.variable}`}>
       <body className="font-sans bg-ivory text-ink min-h-screen flex flex-col">
-        <StoreProvider
-          initialSettings={settings}
-          initialUser={user}
-          isFirebaseActive={firebaseActive}
-        >
+        <StoreProvider initialSettings={SEED_SETTINGS}>
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />

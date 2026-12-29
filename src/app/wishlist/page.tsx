@@ -1,26 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { ProductCard } from '@/components/ProductCard';
-import { Product } from '@/types';
 
 export default function WishlistPage() {
-  const { wishlistIds } = useStore();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/products')
-      .then((r) => r.json())
-      .then((data) => {
-        setProducts(data.products || []);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
+  const { wishlistIds, products } = useStore();
   const savedProducts = products.filter((p) => wishlistIds.includes(p.id));
 
   return (
@@ -33,16 +19,14 @@ export default function WishlistPage() {
           </h1>
         </div>
 
-        {loading ? (
-          <p className="text-sm text-ink/60 py-10">Loading saved pieces...</p>
-        ) : savedProducts.length === 0 ? (
+        {savedProducts.length === 0 ? (
           <div className="luxury-card p-16 text-center">
             <Heart className="mx-auto h-12 w-12 text-gold/75 mb-4" />
             <h2 className="font-serif text-3xl text-emerald-deep">
               No favourites saved yet
             </h2>
             <p className="mt-2 text-sm text-ink/65">
-              Tap the heart icon on any saree, kurti, salwar suit, or co-ord set to curate your personal wishlist.
+              Tap the heart icon on any saree, kurti, salwar suit, or top to curate your personal wishlist.
             </p>
             <Link href="/shop" className="btn-luxury-emerald mt-8">
               Explore Collection

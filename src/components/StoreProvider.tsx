@@ -1,8 +1,22 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { CartItem, Product, SessionUser, StoreSettings } from '@/types';
+import { Banner, CartItem, Category, Product, SessionUser, StoreSettings } from '@/types';
 import { getEffectivePrice } from '@/lib/format';
+import {
+  SEED_BANNERS,
+  SEED_CATEGORIES,
+  SEED_PRODUCTS,
+  SEED_SETTINGS,
+} from '@/lib/seed-data';
+import {
+  fetchBanners,
+  fetchCategories,
+  fetchProducts,
+  fetchStoreSettings,
+  isLiveSparkMode,
+  subscribeToAuth,
+} from '@/lib/spark-store';
 
 interface ToastMessage {
   id: string;
@@ -13,10 +27,14 @@ interface ToastMessage {
 interface StoreContextValue {
   settings: StoreSettings;
   setSettings: (s: StoreSettings) => void;
+  products: Product[];
+  categories: Category[];
+  banners: Banner[];
+  refreshCatalog: () => Promise<void>;
   isFirebaseActive: boolean;
   user: SessionUser | null;
   setUser: (u: SessionUser | null) => void;
-  refreshUser: () => Promise<void>;
+  authLoading: boolean;
   cart: CartItem[];
   cartCount: number;
   cartSubtotalInr: number;
@@ -44,17 +62,18 @@ const WISHLIST_STORAGE_KEY = 'natpavi_wishlist_v1';
 
 export function StoreProvider({
   children,
-  initialSettings,
-  initialUser,
-  isFirebaseActive = false,
+  initialSettings = SEED_SETTINGS,
 }: {
   children: React.ReactNode;
-  initialSettings: StoreSettings;
-  initialUser: SessionUser | null;
-  isFirebaseActive?: boolean;
+  initialSettings?: StoreSettings;
 }) {
   const [settings, setSettings] = useState<StoreSettings>(initialSettings);
-  const [user, setUser] = useState<SessionUser | null>(initialUser);
+  const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
+  const [categories, setCategories] = useState<Category[]>(SEED_CATEGORIES);
+  const [banners, setBanners] = useState<Banner[]>(SEED_BANNERS);
+  const [isFirebaseActive] = useState<boolean>(() => isLiveSparkMode());
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -62,9 +81,18 @@ export function StoreProvider({
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
-  useEffect(() => {
-    setSettings(initialSettings);
-  }, [initialSettings]);
+  const refreshCatalog = useCallback(async () => {
+    const [nextSettings, nextProducts, nextCategories, nextBanners] = await Promise.all([
+      fetchStoreSettings(),
+      fetchProducts(),
+      fetchCategories(),
+      fetchBanners(),
+    ]);
+    setSettings(nextSettings);
+    setProducts(nextProducts);
+    setCategories(nextCategories);
+    setBanners(nextBanners);
+  }, []);
 
   useEffect(() => {
     try {
@@ -77,7 +105,17 @@ export function StoreProvider({
     } finally {
       setHydrated(true);
     }
-  }, []);
+
+    // Sync live catalog from Firestore when Firebase Web config is active
+    refreshCatalog().catch(() => {});
+
+    // Subscribe to Firebase Email/Password Authentication state
+    const unsubscribe = subscribeToAuth((nextUser) => {
+      setUser(nextUser);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, [refreshCatalog]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -107,18 +145,6 @@ export function StoreProvider({
     },
     []
   );
-
-  const refreshUser = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/me', { cache: 'no-store' });
-      if (res.ok) {
-        const data = (await res.json()) as { user: SessionUser | null };
-        setUser(data.user);
-      }
-    } catch {
-      // silent
-    }
-  }, []);
 
   const addToCart = useCallback(
     (product: Product, size: string, color: string, quantity = 1) => {
@@ -223,10 +249,14 @@ export function StoreProvider({
       value={{
         settings,
         setSettings,
+        products,
+        categories,
+        banners,
+        refreshCatalog,
         isFirebaseActive,
         user,
         setUser,
-        refreshUser,
+        authLoading,
         cart,
         cartCount,
         cartSubtotalInr,

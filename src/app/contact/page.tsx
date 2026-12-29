@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { buildWhatsAppUrl } from '@/lib/format';
+import { submitContactMessage } from '@/lib/spark-store';
 
 export default function ContactPage() {
   const { settings } = useStore();
@@ -25,26 +26,18 @@ export default function ContactPage() {
     setStatus('loading');
     setFeedback('');
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, phone, subject, message }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus('error');
-        setFeedback(data.error || 'Could not send message.');
-      } else {
-        setStatus('success');
-        setFeedback(data.message);
-        setName('');
-        setEmail('');
-        setPhone('');
-        setMessage('');
-      }
-    } catch {
+      await submitContactMessage({ name, email, phone, subject, message });
+      setStatus('success');
+      setFeedback('Thank you for reaching out. Our boutique concierge will respond shortly.');
+      setName('');
+      setEmail('');
+      setPhone('');
+      setMessage('');
+    } catch (err) {
       setStatus('error');
-      setFeedback('Unable to send message right now.');
+      setFeedback(
+        err instanceof Error ? err.message : 'Unable to send message right now.'
+      );
     }
   }
 

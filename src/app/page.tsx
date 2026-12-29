@@ -1,11 +1,9 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Instagram, ShieldCheck, Sparkles, Truck, MapPin } from 'lucide-react';
-import { getBanners, getCategories, getProducts, getSettings } from '@/lib/store';
+import { SEED_BANNERS, SEED_CATEGORIES, SEED_PRODUCTS, SEED_SETTINGS } from '@/lib/seed-data';
 import { ProductCard } from '@/components/ProductCard';
 import { NewsletterSection } from '@/components/NewsletterSection';
-
-export const dynamic = 'force-dynamic';
 
 const SAMPLE_TESTIMONIALS = [
   {
@@ -37,15 +35,12 @@ const EDITORIAL_GALLERY = [
   { src: '/images/editorial/cat-accessories.jpg', alt: 'Heirloom pearl potli & gold jewelry', href: '/shop?category=accessories' },
 ];
 
-export default async function HomePage() {
-  const [allBanners, categories, allNewArrivals, allBestSellers, settings] =
-    await Promise.all([
-      getBanners(),
-      getCategories(),
-      getProducts({ newArrival: true }),
-      getProducts({ bestSeller: true }),
-      getSettings(),
-    ]);
+export default function HomePage() {
+  const allBanners = SEED_BANNERS;
+  const categories = SEED_CATEGORIES;
+  const allNewArrivals = SEED_PRODUCTS.filter((p) => p.isNewArrival);
+  const allBestSellers = SEED_PRODUCTS.filter((p) => p.isBestSeller);
+  const settings = SEED_SETTINGS;
 
   const banners = allBanners.filter((b) => b.isActive);
   const featuredCategories = categories.filter((c) => c.isFeatured).slice(0, 6);

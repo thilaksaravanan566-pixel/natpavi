@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   BarChart3,
+  Database,
   Edit3,
   FolderKanban,
   Image as ImageIcon,
@@ -20,7 +21,33 @@ import {
 } from 'lucide-react';
 import { useStore } from './StoreProvider';
 import { formatInr, formatShortDate, ORDER_STATUS_LABEL } from '@/lib/format';
-import { Banner, Category, ContactMessage, NewsletterSubscriber, Order, Product, StoreSettings } from '@/types';
+import {
+  adminDeleteCategory,
+  adminDeleteProduct,
+  adminSaveBanner,
+  adminSaveCategory,
+  adminSaveProduct,
+  adminSaveSettings,
+  adminSeedInitialCatalog,
+  adminUpdateOrder,
+  adminUpdateStock,
+  adminUploadImage,
+  fetchAdminOverview,
+  loginWithEmail,
+  logoutUser,
+} from '@/lib/spark-store';
+import {
+  Banner,
+  Category,
+  ContactMessage,
+  CustomerRecord,
+  NewsletterSubscriber,
+  Order,
+  OrderStatus,
+  PaymentStatus,
+  Product,
+  StoreSettings,
+} from '@/types';
 
 interface AdminOverview {
   metrics: {
@@ -36,14 +63,7 @@ interface AdminOverview {
   products: Product[];
   categories: Category[];
   orders: Order[];
-  customers: Array<{
-    id: string;
-    fullName: string;
-    email: string;
-    phone: string;
-    role: string;
-    createdAt: string;
-  }>;
+  customers: CustomerRecord[];
   banners: Banner[];
   settings: StoreSettings;
   newsletter: NewsletterSubscriber[];
@@ -78,83 +98,91 @@ const EMPTY_PRODUCT_FORM = {
 };
 
 export function AdminDashboardClient() {
-  const { user, setUser, setSettings, showToast } = useStore();
+  const { user, setUser, showToast, refreshCatalog } = useStore();
   const [tab, setTab] = useState<TabKey>('overview');
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Login form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Product modal/form state
   const [showProductForm, setShowProductForm] = useState(false);
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT_FORM);
   const [uploading, setUploading] = useState(false);
+  const [seeding, setSeeding] = useState(false);
 
-  // Category form state
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
   const [catImg, setCatImg] = useState('/images/editorial/cat-sarees.jpg');
 
-  // Settings form state
   const [settingsForm, setSettingsForm] = useState<StoreSettings | null>(null);
 
-  const fetchOverview = useCallback(async () => {
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/overview', { cache: 'no-store' });
-      if (res.ok) {
-        const json = (await res.json()) as AdminOverview;
-        setData(json);
-        setSettingsForm(json.settings);
-      } else {
-        setData(null);
-      }
+      const overview = await fetchAdminOverview();
+      setData(overview);
+      setSettingsForm(overview.settings);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to load admin data', 'error');
+      setData(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     if (user?.role === 'admin') {
-      fetchOverview();
+      loadOverview();
     }
-  }, [user, fetchOverview]);
+  }, [user, loadOverview]);
 
   async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoggingIn(true);
     setLoginError('');
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setLoginError(json.error || 'Invalid credentials.');
-      } else if (json.user?.role !== 'admin') {
-        setLoginError('This account does not have administrator privileges.');
-      } else {
-        setUser(json.user);
-        showToast('Signed in to Natpavi Admin', 'gold');
-        setLoginPassword('');
+      const signedIn = await loginWithEmail(loginEmail, loginPassword);
+      if (signedIn.role !== 'admin') {
+        await logoutUser();
+        setLoginError(
+          'Signed in, but this account does not have role="admin" in Firestore profiles/{uid}.'
+        );
+        return;
       }
-    } catch {
-      setLoginError('Network error while signing in.');
+      setUser(signedIn);
+      showToast('Signed in to Natpavi Admin', 'gold');
+      setLoginPassword('');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Sign-in failed.');
     } finally {
       setLoggingIn(false);
     }
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await logoutUser();
     setUser(null);
     setData(null);
+  }
+
+  async function handleSeedCatalog() {
+    if (!confirm('Seed demo categories, products, banners & settings into Firestore (merges safely)?')) {
+      return;
+    }
+    setSeeding(true);
+    try {
+      await adminSeedInitialCatalog();
+      showToast('Catalog synced to Firestore', 'gold');
+      await loadOverview();
+      await refreshCatalog();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Seed failed', 'error');
+    } finally {
+      setSeeding(false);
+    }
   }
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -162,23 +190,18 @@ export function AdminDashboardClient() {
     if (!file) return;
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch('/api/upload', { method: 'POST', body: fd });
-      const json = await res.json();
-      if (!res.ok) {
-        showToast(json.error || 'Upload failed', 'error');
-      } else {
-        const current = productForm.images
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        setProductForm((prev) => ({
-          ...prev,
-          images: [...current, json.url].join(', '),
-        }));
-        showToast('Image uploaded successfully', 'gold');
-      }
+      const url = await adminUploadImage(file);
+      const current = productForm.images
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      setProductForm((prev) => ({
+        ...prev,
+        images: [...current, url].join(', '),
+      }));
+      showToast('Image uploaded to Firebase Storage', 'gold');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Upload failed', 'error');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -187,155 +210,123 @@ export function AdminDashboardClient() {
 
   async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault();
-    const payload = {
-      name: productForm.name,
-      description: productForm.description,
-      priceInr: Number(productForm.priceInr),
-      discountPriceInr: productForm.discountPriceInr ? Number(productForm.discountPriceInr) : null,
-      categorySlug: productForm.categorySlug,
-      images: productForm.images.split(',').map((s) => s.trim()).filter(Boolean),
-      sizes: productForm.sizes.split(',').map((s) => s.trim()).filter(Boolean),
-      colors: productForm.colors.split(',').map((s) => s.trim()).filter(Boolean),
-      fabricDetails: productForm.fabricDetails,
-      stockQuantity: Number(productForm.stockQuantity),
-      sku: productForm.sku,
-      isFeatured: productForm.isFeatured,
-      isNewArrival: productForm.isNewArrival,
-      isBestSeller: productForm.isBestSeller,
-    };
-
-    const url = productForm.id ? `/api/products/${productForm.id}` : '/api/products';
-    const method = productForm.id ? 'PATCH' : 'POST';
-
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      showToast(json.error || 'Failed to save product', 'error');
-      return;
+    if (!data) return;
+    try {
+      await adminSaveProduct(
+        {
+          id: productForm.id || undefined,
+          name: productForm.name,
+          description: productForm.description,
+          priceInr: Number(productForm.priceInr),
+          discountPriceInr: productForm.discountPriceInr ? Number(productForm.discountPriceInr) : null,
+          categorySlug: productForm.categorySlug,
+          images: productForm.images.split(',').map((s) => s.trim()).filter(Boolean),
+          sizes: productForm.sizes.split(',').map((s) => s.trim()).filter(Boolean),
+          colors: productForm.colors.split(',').map((s) => s.trim()).filter(Boolean),
+          fabricDetails: productForm.fabricDetails,
+          stockQuantity: Number(productForm.stockQuantity),
+          sku: productForm.sku,
+          isFeatured: productForm.isFeatured,
+          isNewArrival: productForm.isNewArrival,
+          isBestSeller: productForm.isBestSeller,
+        },
+        data.categories
+      );
+      showToast(productForm.id ? 'Product updated in Firestore' : 'Product added to Firestore', 'gold');
+      setShowProductForm(false);
+      setProductForm(EMPTY_PRODUCT_FORM);
+      await loadOverview();
+      await refreshCatalog();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save product', 'error');
     }
-    showToast(productForm.id ? 'Product updated' : 'Product created', 'gold');
-    setShowProductForm(false);
-    setProductForm(EMPTY_PRODUCT_FORM);
-    fetchOverview();
   }
 
   async function handleDeleteProduct(id: string) {
-    if (!confirm('Delete this product permanently?')) return;
-    const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      showToast('Product deleted', 'emerald');
-      fetchOverview();
-    }
+    if (!confirm('Delete this product permanently from Firestore?')) return;
+    await adminDeleteProduct(id);
+    showToast('Product deleted', 'emerald');
+    await loadOverview();
+    await refreshCatalog();
   }
 
   async function handleQuickStock(product: Product, stockQuantity: number) {
-    const res = await fetch(`/api/products/${product.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stockQuantity: Math.max(0, stockQuantity) }),
-    });
-    if (res.ok) {
-      showToast(`Updated stock for ${product.sku}`, 'gold');
-      fetchOverview();
-    }
+    await adminUpdateStock(product.id, stockQuantity);
+    showToast(`Updated stock for ${product.sku}`, 'gold');
+    await loadOverview();
   }
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch('/api/categories', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      await adminSaveCategory({
         name: catName,
         description: catDesc,
         imageUrl: catImg,
         displayOrder: (data?.categories.length ?? 7) + 1,
         isFeatured: false,
-      }),
-    });
-    if (res.ok) {
-      showToast('Category added', 'gold');
+      });
+      showToast('Category added to Firestore', 'gold');
       setCatName('');
       setCatDesc('');
-      fetchOverview();
-    } else {
-      const json = await res.json();
-      showToast(json.error || 'Failed to add category', 'error');
+      await loadOverview();
+      await refreshCatalog();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to add category', 'error');
     }
   }
 
   async function handleDeleteCategory(id: string) {
     if (!confirm('Remove this category?')) return;
-    const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      showToast('Category removed', 'emerald');
-      fetchOverview();
-    }
+    await adminDeleteCategory(id);
+    showToast('Category removed', 'emerald');
+    await loadOverview();
+    await refreshCatalog();
   }
 
   async function handleUpdateOrder(
-    orderId: string,
-    orderStatus: string,
-    trackingNumber?: string
+    order: Order,
+    orderStatus: OrderStatus,
+    trackingNumber?: string,
+    paymentStatus?: PaymentStatus
   ) {
-    const res = await fetch(`/api/orders/${orderId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderStatus, trackingNumber }),
-    });
-    if (res.ok) {
-      showToast('Order status updated', 'gold');
-      fetchOverview();
-    }
+    await adminUpdateOrder(order, orderStatus, trackingNumber, paymentStatus);
+    showToast(`Updated ${order.orderNumber}`, 'gold');
+    await loadOverview();
   }
 
   async function handleUpdateBanner(banner: Banner) {
-    const res = await fetch('/api/banners', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(banner),
-    });
-    if (res.ok) {
-      showToast(`Banner "${banner.title}" saved`, 'gold');
-      fetchOverview();
-    }
+    await adminSaveBanner(banner);
+    showToast(`Banner "${banner.title}" saved`, 'gold');
+    await loadOverview();
+    await refreshCatalog();
   }
 
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!settingsForm) return;
-    const res = await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(settingsForm),
-    });
-    const json = await res.json();
-    if (res.ok) {
-      if (json.settings) setSettings(json.settings);
-      showToast('Store settings saved', 'gold');
-      fetchOverview();
-    } else {
-      showToast(json.error || 'Could not save settings', 'error');
+    try {
+      await adminSaveSettings(settingsForm);
+      showToast('Store settings saved to Firestore', 'gold');
+      await loadOverview();
+      await refreshCatalog();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save settings', 'error');
     }
   }
 
-  // Unauthorized / Admin Login Gate
   if (!user || user.role !== 'admin') {
     return (
       <div className="bg-ivory min-h-[75vh] py-16 px-4">
         <div className="mx-auto max-w-md luxury-card p-8 sm:p-10">
           <div className="text-center mb-8">
             <ShieldCheck className="mx-auto h-10 w-10 text-gold-muted mb-2" />
-            <p className="editorial-eyebrow">Restricted Access</p>
+            <p className="editorial-eyebrow">Firebase Auth Protected</p>
             <h1 className="mt-1 font-serif text-4xl font-medium text-emerald-deep">
               Admin Sign In
             </h1>
             <p className="mt-2 text-xs text-ink/60">
-              Authorized boutique administrators only. Configure <code className="bg-cream px-1 rounded">ADMIN_EMAIL</code> and <code className="bg-cream px-1 rounded">ADMIN_PASSWORD</code> in <code className="bg-cream px-1 rounded">.env.local</code> for production.
+              Sign in with a Firebase Authentication Email/Password account whose Firestore document <code className="bg-cream px-1 rounded">profiles/&#123;uid&#125;</code> has <code className="bg-cream px-1 rounded">role: &quot;admin&quot;</code>.
             </p>
           </div>
 
@@ -350,7 +341,7 @@ export function AdminDashboardClient() {
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 className="luxury-input"
-                placeholder="admin@natpaviboutique.example"
+                placeholder="owner@natpavi.in"
               />
             </div>
             <div>
@@ -395,7 +386,7 @@ export function AdminDashboardClient() {
     { key: 'orders', label: 'Orders', icon: ShoppingBag },
     { key: 'customers', label: 'Customers & Leads', icon: Users },
     { key: 'banners', label: 'Banners', icon: ImageIcon },
-    { key: 'settings', label: 'Store & WhatsApp', icon: Settings },
+    { key: 'settings', label: 'Store & Payments', icon: Settings },
   ];
 
   const categoryRevenueEntries = Object.entries(data?.revenueByCategory || {}).sort(
@@ -405,19 +396,27 @@ export function AdminDashboardClient() {
 
   return (
     <div className="bg-cream/60 min-h-screen">
-      {/* Top Bar */}
       <div className="bg-emerald-deep text-ivory border-b border-gold/30">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-6 w-6 text-gold" />
             <div>
               <h1 className="font-serif text-2xl sm:text-3xl font-medium leading-none">
-                Natpavi Admin Console
+                Natpavi Admin Console (Spark)
               </h1>
               <p className="mt-1 text-[11px] text-gold-champagne/80">{user.email}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={handleSeedCatalog}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-gold/40 px-3.5 py-2 text-[10px] uppercase tracking-editorial text-gold-champagne hover:bg-gold hover:text-emerald-deep transition-colors"
+            >
+              <Database className="h-3.5 w-3.5" />
+              {seeding ? 'Seeding...' : 'Sync Demo Catalog'}
+            </button>
             <Link href="/" className="btn-luxury-outline-light py-2 px-4 text-[10px]">
               View Storefront
             </Link>
@@ -434,7 +433,6 @@ export function AdminDashboardClient() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Tabs */}
         <div className="flex gap-2 overflow-x-auto pb-4 mb-6 border-b border-gold/25">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
@@ -454,10 +452,9 @@ export function AdminDashboardClient() {
         </div>
 
         {loading && !data ? (
-          <p className="py-12 text-center text-sm text-ink/60">Loading boutique data...</p>
+          <p className="py-12 text-center text-sm text-ink/60">Loading Firestore data...</p>
         ) : !data ? null : (
           <>
-            {/* TAB: OVERVIEW & SALES REPORTS */}
             {tab === 'overview' && (
               <div className="space-y-8">
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -485,7 +482,7 @@ export function AdminDashboardClient() {
                     </h2>
                     {categoryRevenueEntries.length === 0 ? (
                       <p className="text-sm text-ink/60">
-                        No completed orders yet. Revenue breakdown will populate automatically as orders are placed.
+                        Revenue breakdown populates automatically as orders arrive.
                       </p>
                     ) : (
                       <div className="space-y-4">
@@ -509,7 +506,7 @@ export function AdminDashboardClient() {
 
                   <div className="luxury-card p-6 space-y-4">
                     <h2 className="font-serif text-2xl text-emerald-deep">
-                      Store Readiness Checklist
+                      Spark Plan Checklist
                     </h2>
                     <ul className="space-y-3 text-xs text-ink/80">
                       <li className="flex justify-between border-b border-gold/15 pb-2">
@@ -519,22 +516,20 @@ export function AdminDashboardClient() {
                         </span>
                       </li>
                       <li className="flex justify-between border-b border-gold/15 pb-2">
+                        <span>Razorpay Hosted Payment Link</span>
+                        <span className={data.settings.razorpayPaymentLink ? 'text-emerald-brand font-medium' : 'text-gold-muted'}>
+                          {data.settings.razorpayPaymentLink ? 'Configured' : 'Optional — Not set'}
+                        </span>
+                      </li>
+                      <li className="flex justify-between border-b border-gold/15 pb-2">
                         <span>Cash on Delivery (COD)</span>
                         <span className="font-medium text-emerald-brand">
                           {data.settings.codEnabled ? 'Enabled' : 'Disabled'}
                         </span>
                       </li>
-                      <li className="flex justify-between border-b border-gold/15 pb-2">
-                        <span>Categories Configured</span>
-                        <span className="font-medium text-emerald-deep">{data.metrics.totalCategories}</span>
-                      </li>
-                      <li className="flex justify-between border-b border-gold/15 pb-2">
+                      <li className="flex justify-between">
                         <span>Newsletter Subscribers</span>
                         <span className="font-medium text-emerald-deep">{data.metrics.newsletterCount}</span>
-                      </li>
-                      <li className="flex justify-between">
-                        <span>Official Logo Path</span>
-                        <code className="text-[10px] bg-cream px-1.5 py-0.5 rounded">public/images/natpavi-logo.png</code>
                       </li>
                     </ul>
                   </div>
@@ -542,7 +537,6 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            {/* TAB: PRODUCTS & INVENTORY */}
             {tab === 'products' && (
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -590,7 +584,7 @@ export function AdminDashboardClient() {
                       </div>
                       <div>
                         <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">SKU *</label>
-                        <input required value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} className="luxury-input" placeholder="NTP-SAR-101" />
+                        <input required value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} className="luxury-input" />
                       </div>
                       <div>
                         <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Category *</label>
@@ -606,34 +600,34 @@ export function AdminDashboardClient() {
                       </div>
                       <div>
                         <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Discount Price (INR)</label>
-                        <input type="number" min={0} value={productForm.discountPriceInr} onChange={(e) => setProductForm({ ...productForm, discountPriceInr: e.target.value })} className="luxury-input" placeholder="Optional" />
+                        <input type="number" min={0} value={productForm.discountPriceInr} onChange={(e) => setProductForm({ ...productForm, discountPriceInr: e.target.value })} className="luxury-input" />
                       </div>
                       <div>
                         <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Stock Qty *</label>
                         <input required type="number" min={0} value={productForm.stockQuantity} onChange={(e) => setProductForm({ ...productForm, stockQuantity: e.target.value })} className="luxury-input" />
                       </div>
                       <div>
-                        <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Sizes (comma separated) *</label>
+                        <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Sizes *</label>
                         <input required value={productForm.sizes} onChange={(e) => setProductForm({ ...productForm, sizes: e.target.value })} className="luxury-input" />
                       </div>
                       <div>
-                        <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Colours (comma separated) *</label>
+                        <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Colours *</label>
                         <input required value={productForm.colors} onChange={(e) => setProductForm({ ...productForm, colors: e.target.value })} className="luxury-input" />
                       </div>
                       <div className="sm:col-span-2 lg:col-span-3">
-                        <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Image URLs (comma separated) or Upload *</label>
+                        <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Image URLs or Storage Upload *</label>
                         <div className="flex flex-wrap gap-2">
                           <input required value={productForm.images} onChange={(e) => setProductForm({ ...productForm, images: e.target.value })} className="luxury-input flex-1" />
                           <label className="btn-luxury-outline cursor-pointer py-2 px-4 text-[10px]">
                             <Upload className="h-3.5 w-3.5" />
-                            {uploading ? 'Uploading...' : 'Upload Image'}
+                            {uploading ? 'Uploading...' : 'Upload'}
                             <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                           </label>
                         </div>
                       </div>
                       <div className="sm:col-span-2 lg:col-span-3">
                         <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Fabric Details *</label>
-                        <input required value={productForm.fabricDetails} onChange={(e) => setProductForm({ ...productForm, fabricDetails: e.target.value })} className="luxury-input" placeholder="Pure mulberry silk, dry clean only..." />
+                        <input required value={productForm.fabricDetails} onChange={(e) => setProductForm({ ...productForm, fabricDetails: e.target.value })} className="luxury-input" />
                       </div>
                       <div className="sm:col-span-2 lg:col-span-3">
                         <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Description *</label>
@@ -741,14 +735,13 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            {/* TAB: CATEGORIES */}
             {tab === 'categories' && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                 <form onSubmit={handleAddCategory} className="lg:col-span-4 luxury-card p-6 space-y-4 h-fit">
                   <h2 className="font-serif text-2xl text-emerald-deep">Add Category</h2>
                   <div>
                     <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Name *</label>
-                    <input required value={catName} onChange={(e) => setCatName(e.target.value)} className="luxury-input" placeholder="e.g. Festive Dupattas" />
+                    <input required value={catName} onChange={(e) => setCatName(e.target.value)} className="luxury-input" />
                   </div>
                   <div>
                     <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Description</label>
@@ -784,13 +777,10 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            {/* TAB: ORDERS */}
             {tab === 'orders' && (
               <div className="luxury-card overflow-x-auto">
                 {data.orders.length === 0 ? (
-                  <p className="p-12 text-center text-sm text-ink/60">
-                    No customer orders yet. Place a test order from the storefront checkout to manage fulfilment here.
-                  </p>
+                  <p className="p-12 text-center text-sm text-ink/60">No customer orders yet.</p>
                 ) : (
                   <table className="w-full text-left text-xs">
                     <thead className="bg-emerald-deep text-gold-champagne uppercase tracking-editorial text-[10px]">
@@ -812,16 +802,35 @@ export function AdminDashboardClient() {
                           </td>
                           <td className="p-4">
                             <p className="font-medium">{order.customerName}</p>
-                            <p className="text-[11px] text-ink/60">{order.customerEmail}</p>
+                            <p className="text-[11px] text-ink/60">{order.customerEmail} • {order.customerPhone}</p>
                           </td>
-                          <td className="p-4 uppercase text-[10px]">
-                            {order.paymentMethod} • {order.paymentStatus}
+                          <td className="p-4 space-y-1">
+                            <span className="uppercase text-[10px] block">{order.paymentMethod}</span>
+                            <select
+                              value={order.paymentStatus}
+                              onChange={(e) =>
+                                handleUpdateOrder(
+                                  order,
+                                  order.orderStatus,
+                                  order.trackingNumber,
+                                  e.target.value as PaymentStatus
+                                )
+                              }
+                              className="rounded-sm border border-emerald-brand/20 px-1.5 py-0.5 text-[10px]"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="cod_pending">COD Pending</option>
+                              <option value="paid">Paid</option>
+                              <option value="failed">Failed</option>
+                            </select>
                           </td>
                           <td className="p-4 font-semibold text-emerald-deep">{formatInr(order.totalInr)}</td>
                           <td className="p-4">
                             <select
                               value={order.orderStatus}
-                              onChange={(e) => handleUpdateOrder(order.id, e.target.value, order.trackingNumber)}
+                              onChange={(e) =>
+                                handleUpdateOrder(order, e.target.value as OrderStatus, order.trackingNumber)
+                              }
                               className="rounded-sm border border-emerald-brand/25 px-2 py-1 text-xs"
                             >
                               {Object.keys(ORDER_STATUS_LABEL).map((st) => (
@@ -834,7 +843,7 @@ export function AdminDashboardClient() {
                               defaultValue={order.trackingNumber || ''}
                               placeholder="AWB / Courier ID"
                               onBlur={(e) =>
-                                handleUpdateOrder(order.id, order.orderStatus, e.target.value)
+                                handleUpdateOrder(order, order.orderStatus, e.target.value)
                               }
                               className="w-36 rounded-sm border border-emerald-brand/20 px-2 py-1 text-xs"
                             />
@@ -847,21 +856,20 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            {/* TAB: CUSTOMERS */}
             {tab === 'customers' && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div className="luxury-card p-6 space-y-4">
                   <h2 className="font-serif text-2xl text-emerald-deep">
-                    Registered Customers ({data.customers.length})
+                    Registered Profiles ({data.customers.length})
                   </h2>
                   {data.customers.length === 0 ? (
-                    <p className="text-xs text-ink/60">No registered customers yet.</p>
+                    <p className="text-xs text-ink/60">No registered users yet.</p>
                   ) : (
                     <div className="divide-y divide-gold/15 text-xs">
                       {data.customers.map((c) => (
                         <div key={c.id} className="py-3 flex justify-between">
                           <div>
-                            <p className="font-medium text-emerald-deep">{c.fullName}</p>
+                            <p className="font-medium text-emerald-deep">{c.fullName} ({c.role})</p>
                             <p className="text-ink/60">{c.email} • {c.phone}</p>
                           </div>
                           <span className="text-[10px] text-ink/45">{formatShortDate(c.createdAt)}</span>
@@ -908,7 +916,6 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            {/* TAB: BANNERS */}
             {tab === 'banners' && (
               <div className="space-y-5">
                 {data.banners.map((banner) => (
@@ -917,11 +924,10 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            {/* TAB: SETTINGS */}
             {tab === 'settings' && settingsForm && (
               <form onSubmit={handleSaveSettings} className="luxury-card p-6 sm:p-8 space-y-6 max-w-3xl">
                 <h2 className="font-serif text-3xl text-emerald-deep border-b border-gold/20 pb-3">
-                  Store Details &amp; WhatsApp Configuration
+                  Store, WhatsApp &amp; Razorpay Payment Link
                 </h2>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
@@ -937,12 +943,16 @@ export function AdminDashboardClient() {
                     <input value={settingsForm.announcementText} onChange={(e) => setSettingsForm({ ...settingsForm, announcementText: e.target.value })} className="luxury-input" />
                   </div>
                   <div>
-                    <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">WhatsApp Number (digits w/ country code)</label>
-                    <input value={settingsForm.whatsappNumber} onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value })} className="luxury-input" placeholder="e.g. 91XXXXXXXXXX" />
+                    <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">WhatsApp Number (country code + digits)</label>
+                    <input value={settingsForm.whatsappNumber} onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value })} className="luxury-input" placeholder="916381179280" />
                   </div>
                   <div>
                     <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Instagram Handle</label>
                     <input value={settingsForm.instagramHandle} onChange={(e) => setSettingsForm({ ...settingsForm, instagramHandle: e.target.value })} className="luxury-input" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Razorpay Hosted Payment Link (https://rzp.io/...)</label>
+                    <input value={settingsForm.razorpayPaymentLink || ''} onChange={(e) => setSettingsForm({ ...settingsForm, razorpayPaymentLink: e.target.value })} className="luxury-input" placeholder="https://rzp.io/l/your-payment-link" />
                   </div>
                   <div>
                     <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Contact Email</label>
@@ -962,7 +972,7 @@ export function AdminDashboardClient() {
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Google Maps Embed URL</label>
-                    <input value={settingsForm.mapsEmbedUrl} onChange={(e) => setSettingsForm({ ...settingsForm, mapsEmbedUrl: e.target.value })} className="luxury-input" placeholder="https://www.google.com/maps/embed?..." />
+                    <input value={settingsForm.mapsEmbedUrl} onChange={(e) => setSettingsForm({ ...settingsForm, mapsEmbedUrl: e.target.value })} className="luxury-input" />
                   </div>
                   <div>
                     <label className="block text-[11px] uppercase tracking-editorial text-ink/65 mb-1">Free Shipping Threshold (INR)</label>

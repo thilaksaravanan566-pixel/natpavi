@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Script from 'next/script';
 import Image from 'next/image';
 import {
   CheckCircle2,
@@ -10,19 +9,13 @@ import {
   ShieldCheck,
   Truck,
   Banknote,
-  AlertCircle,
+  MessageCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
-import { formatInr } from '@/lib/format';
+import { buildWhatsAppUrl, formatInr } from '@/lib/format';
+import { submitOrder } from '@/lib/spark-store';
 import { Order } from '@/types';
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => {
-      open: () => void;
-    };
-  }
-}
 
 export default function CheckoutPage() {
   const {
@@ -45,13 +38,33 @@ export default function CheckoutPage() {
   const [stateName, setStateName] = useState('');
   const [pincode, setPincode] = useState('');
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>(
-    'razorpay'
-  );
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'razorpay'>('cod');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
-  const [testModeNotice, setTestModeNotice] = useState('');
+
+  const hasRazorpayLink = Boolean(
+    settings.razorpayPaymentLink && settings.razorpayPaymentLink.startsWith('https://')
+  );
+
+  const orderSummaryMessage = (order?: Order | null) =>
+    [
+      order
+        ? `Hello NATPAVI BOUTIQUE, I have placed order ${order.orderNumber}:`
+        : 'Hello NATPAVI BOUTIQUE, I would like to place an order:',
+      ...(order ? order.items : cart).map(
+        (i) =>
+          `• ${i.name} (${i.size}, ${i.color}) × ${i.quantity} — ${formatInr(
+            i.unitPriceInr * i.quantity
+          )}`
+      ),
+      `Total: ${formatInr(order ? order.totalInr : cartTotalInr)}`,
+      customerName ? `Name: ${customerName}` : '',
+      city ? `City: ${city}, ${stateName} ${pincode}` : '',
+      order ? `Payment: ${order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Razorpay Payment Link'}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -59,121 +72,48 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     setError('');
-    setTestModeNotice('');
 
     try {
-      const orderRes = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName,
-          customerEmail,
-          customerPhone,
-          shippingAddress: { line1, line2, city, state: stateName, pincode, country: 'India' },
-          paymentMethod,
-          notes,
-          items: cart.map((i) => ({
-            productId: i.productId,
-            size: i.size,
-            color: i.color,
-            quantity: i.quantity,
-          })),
-        }),
+      const createdOrder = await submitOrder({
+        customerId: user?.id ?? null,
+        customerName,
+        customerEmail,
+        customerPhone,
+        shippingAddress: { line1, line2, city, state: stateName, pincode, country: 'India' },
+        paymentMethod,
+        notes,
+        settings,
+        items: cart.map((i) => ({
+          productId: i.productId,
+          name: i.name,
+          slug: i.slug,
+          imageUrl: i.imageUrl,
+          sku: i.sku,
+          size: i.size,
+          color: i.color,
+          quantity: i.quantity,
+          unitPriceInr: i.unitPriceInr,
+        })),
       });
 
-      const orderData = await orderRes.json();
-      if (!orderRes.ok) {
-        setError(orderData.error || 'Could not place order.');
-        setSubmitting(false);
-        return;
-      }
-
-      const createdOrder: Order = orderData.order;
-
-      if (paymentMethod === 'cod') {
-        clearCart();
-        setConfirmedOrder(createdOrder);
-        showToast(`Order ${createdOrder.orderNumber} confirmed!`, 'gold');
-        setSubmitting(false);
-        return;
-      }
-
-      // Razorpay Flow (Test Mode until real keys configured)
-      const rzpRes = await fetch('/api/razorpay/create-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: createdOrder.id }),
-      });
-      const rzpData = await rzpRes.json();
-
-      if (!rzpRes.ok) {
-        setError(rzpData.error || 'Unable to initialize Razorpay checkout.');
-        setSubmitting(false);
-        return;
-      }
-
-      if (!rzpData.configured || !window.Razorpay) {
-        setTestModeNotice(
-          rzpData.message ||
-            'Razorpay test keys are not configured yet. Your demo order has been recorded with Pending Payment status so you can test order tracking and admin management.'
-        );
-        clearCart();
-        setConfirmedOrder(createdOrder);
-        setSubmitting(false);
-        return;
-      }
-
-      const rzp = new window.Razorpay({
-        key: rzpData.keyId,
-        amount: rzpData.amountPaise,
-        currency: rzpData.currency,
-        name: settings.brandName,
-        description: `Order ${createdOrder.orderNumber}`,
-        order_id: rzpData.razorpayOrderId,
-        prefill: {
-          name: customerName,
-          email: customerEmail,
-          contact: customerPhone,
-        },
-        theme: { color: '#064E3B' },
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          const verifyRes = await fetch('/api/razorpay/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              orderId: createdOrder.id,
-              ...response,
-            }),
-          });
-          const verifyData = await verifyRes.json();
-          if (verifyRes.ok && verifyData.verified) {
-            clearCart();
-            setConfirmedOrder(verifyData.order);
-            showToast('Payment verified & order confirmed!', 'gold');
-          } else {
-            setError(verifyData.error || 'Payment verification failed.');
-          }
-          setSubmitting(false);
-        },
-        modal: {
-          ondismiss: () => {
-            setSubmitting(false);
-            showToast('Payment window closed before completion.', 'error');
-          },
-        },
-      });
-      rzp.open();
-    } catch {
-      setError('A network error occurred during checkout.');
+      clearCart();
+      setConfirmedOrder(createdOrder);
+      showToast(`Order ${createdOrder.orderNumber} recorded!`, 'gold');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to save order right now.'
+      );
+    } finally {
       setSubmitting(false);
     }
   }
 
   if (confirmedOrder) {
+    const waConfirmUrl = buildWhatsAppUrl(
+      settings.whatsappNumber,
+      orderSummaryMessage(confirmedOrder)
+    );
+
     return (
       <div className="bg-ivory min-h-screen py-16">
         <div className="mx-auto max-w-2xl px-4">
@@ -193,10 +133,27 @@ export default function CheckoutPage() {
               .
             </p>
 
-            {testModeNotice && (
-              <div className="rounded-sm border border-gold/50 bg-gold-pale/50 p-4 text-left text-xs text-emerald-deep flex gap-2.5">
-                <AlertCircle className="h-4 w-4 shrink-0 text-gold-muted mt-0.5" />
-                <span>{testModeNotice}</span>
+            {confirmedOrder.paymentMethod === 'razorpay' && hasRazorpayLink && (
+              <div className="rounded-sm border border-gold/50 bg-gold-pale/50 p-5 text-center space-y-3">
+                <p className="text-xs text-emerald-deep">
+                  Complete your online payment securely via our official **Razorpay Hosted Payment Link** (UPI, Cards, Net Banking &amp; Wallets). Reference your order number{' '}
+                  <strong>{confirmedOrder.orderNumber}</strong> during payment.
+                </p>
+                <a
+                  href={settings.razorpayPaymentLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-luxury-emerald inline-flex"
+                >
+                  Pay {formatInr(confirmedOrder.totalInr)} via Razorpay
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              </div>
+            )}
+
+            {confirmedOrder.paymentMethod === 'razorpay' && !hasRazorpayLink && (
+              <div className="rounded-sm border border-gold/50 bg-gold-pale/50 p-4 text-left text-xs text-emerald-deep">
+                Your order is saved as <strong>Pending Payment</strong>. Our concierge will share your official Razorpay payment link via WhatsApp/email—or add the hosted link in <strong>Admin → Store &amp; WhatsApp</strong>.
               </div>
             )}
 
@@ -204,7 +161,9 @@ export default function CheckoutPage() {
               <div className="flex justify-between">
                 <span className="text-ink/60">Payment Method</span>
                 <span className="font-medium uppercase text-emerald-deep">
-                  {confirmedOrder.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Razorpay'}
+                  {confirmedOrder.paymentMethod === 'cod'
+                    ? 'Cash on Delivery'
+                    : 'Razorpay Payment Link'}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -228,8 +187,19 @@ export default function CheckoutPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+              {waConfirmUrl && (
+                <a
+                  href={waConfirmUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-luxury-gold"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Confirm on WhatsApp
+                </a>
+              )}
               <Link
-                href={`/track-order?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber)}`}
+                href={`/track-order/?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber)}`}
                 className="btn-luxury-emerald"
               >
                 Track This Order
@@ -244,9 +214,10 @@ export default function CheckoutPage() {
     );
   }
 
+  const directWaUrl = buildWhatsAppUrl(settings.whatsappNumber, orderSummaryMessage(null));
+
   return (
     <div className="bg-ivory min-h-screen py-12 sm:py-16">
-      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="border-b border-gold/25 pb-6 mb-10">
           <p className="editorial-eyebrow">Secure Checkout</p>
@@ -254,7 +225,7 @@ export default function CheckoutPage() {
             Complete Your Order
           </h1>
           <p className="mt-2 text-xs text-ink/60">
-            Payments are processed securely via Razorpay (UPI, Credit/Debit Cards, Net Banking, Wallets). Card details are never stored on our servers.
+            Choose Cash on Delivery, WhatsApp Order Confirmation, or our official Razorpay Hosted Payment Link. No card details are ever stored on our website.
           </p>
         </div>
 
@@ -268,7 +239,6 @@ export default function CheckoutPage() {
         ) : (
           <form onSubmit={handleCheckout} className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7 space-y-8">
-              {/* Contact */}
               <div className="luxury-card p-6 sm:p-8 space-y-5">
                 <h2 className="font-serif text-2xl font-medium text-emerald-deep border-b border-gold/20 pb-3">
                   Contact Information
@@ -315,7 +285,6 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Address */}
               <div className="luxury-card p-6 sm:p-8 space-y-5">
                 <h2 className="font-serif text-2xl font-medium text-emerald-deep border-b border-gold/20 pb-3">
                   Delivery Address (India)
@@ -394,30 +363,10 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Payment Method */}
               <div className="luxury-card p-6 sm:p-8 space-y-4">
                 <h2 className="font-serif text-2xl font-medium text-emerald-deep border-b border-gold/20 pb-3">
                   Payment Method
                 </h2>
-
-                <label className="flex items-start gap-3.5 rounded-sm border border-emerald-brand/25 p-4 cursor-pointer hover:border-gold transition-colors">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'razorpay'}
-                    onChange={() => setPaymentMethod('razorpay')}
-                    className="mt-1 accent-emerald-brand"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 font-medium text-sm text-emerald-deep">
-                      <CreditCard className="h-4 w-4 text-gold-muted" />
-                      Razorpay Secure Checkout (Test Mode)
-                    </div>
-                    <p className="mt-1 text-xs text-ink/65">
-                      UPI, Credit &amp; Debit Cards, Net Banking, and supported Indian wallets. Verified securely server-side.
-                    </p>
-                  </div>
-                </label>
 
                 {settings.codEnabled && (
                   <label className="flex items-start gap-3.5 rounded-sm border border-emerald-brand/25 p-4 cursor-pointer hover:border-gold transition-colors">
@@ -440,6 +389,25 @@ export default function CheckoutPage() {
                   </label>
                 )}
 
+                <label className="flex items-start gap-3.5 rounded-sm border border-emerald-brand/25 p-4 cursor-pointer hover:border-gold transition-colors">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === 'razorpay'}
+                    onChange={() => setPaymentMethod('razorpay')}
+                    className="mt-1 accent-emerald-brand"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 font-medium text-sm text-emerald-deep">
+                      <CreditCard className="h-4 w-4 text-gold-muted" />
+                      Razorpay Hosted Payment Link (UPI / Cards / Net Banking)
+                    </div>
+                    <p className="mt-1 text-xs text-ink/65">
+                      After placing your order, pay safely on Razorpay&apos;s official hosted page. Payment is confirmed by our boutique team—no secret keys touch the browser.
+                    </p>
+                  </div>
+                </label>
+
                 {error && (
                   <div className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
                     {error}
@@ -448,7 +416,6 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Order Summary */}
             <aside className="lg:col-span-5">
               <div className="luxury-card p-6 sm:p-8 bg-cream/70 space-y-5 sticky top-32">
                 <h2 className="font-serif text-2xl font-medium text-emerald-deep border-b border-gold/25 pb-3">
@@ -507,16 +474,28 @@ export default function CheckoutPage() {
                   className="btn-luxury-emerald w-full py-4"
                 >
                   {submitting
-                    ? 'Processing Order...'
+                    ? 'Saving Order...'
                     : paymentMethod === 'cod'
                     ? `Place COD Order • ${formatInr(cartTotalInr)}`
-                    : `Pay with Razorpay • ${formatInr(cartTotalInr)}`}
+                    : `Place Order & Pay via Razorpay • ${formatInr(cartTotalInr)}`}
                 </button>
+
+                {directWaUrl && (
+                  <a
+                    href={directWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-luxury-outline w-full py-3"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Order Directly on WhatsApp
+                  </a>
+                )}
 
                 <div className="flex items-center justify-between gap-2 pt-2 text-[11px] text-ink/60">
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-gold-muted" />
-                    Server-verified totals
+                    Firestore-backed orders
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Truck className="h-3.5 w-3.5 text-gold-muted" />

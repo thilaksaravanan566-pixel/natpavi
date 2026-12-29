@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CheckCircle2, Sparkles } from 'lucide-react';
+import { subscribeNewsletter } from '@/lib/spark-store';
 
 export function NewsletterSection() {
   const [email, setEmail] = useState('');
@@ -14,23 +15,17 @@ export function NewsletterSection() {
     setStatus('loading');
     setMessage('');
     try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus('error');
-        setMessage(data.error || 'Could not subscribe.');
-      } else {
-        setStatus('success');
-        setMessage(data.message || 'You are now on the Natpavi private list.');
-        setEmail('');
-      }
-    } catch {
+      await subscribeNewsletter(email);
+      setStatus('success');
+      setMessage('You are now on the Natpavi private list.');
+      setEmail('');
+    } catch (err) {
       setStatus('error');
-      setMessage('Unable to subscribe right now. Please try again.');
+      setMessage(
+        err instanceof Error
+          ? err.message
+          : 'Unable to subscribe right now. Please try again.'
+      );
     }
   }
 

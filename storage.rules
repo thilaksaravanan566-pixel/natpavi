@@ -1,11 +1,20 @@
 rules_version = '2';
 
+// NATPAVI BOUTIQUE — Firebase Storage Security Rules
+// Product & banner images are publicly readable; uploads strictly require admin role.
 service firebase.storage {
   match /b/{bucket}/o {
-    // Product and banner images uploaded through /api/upload are publicly readable.
+    function isAdmin() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/profiles/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
+    }
+
     match /uploads/{allPaths=**} {
       allow read: if true;
-      allow write: if false;
+      allow write: if isAdmin()
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
     }
 
     match /{allPaths=**} {

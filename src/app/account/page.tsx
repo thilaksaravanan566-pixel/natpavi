@@ -5,6 +5,12 @@ import Link from 'next/link';
 import { LogOut, Package, ShieldCheck, User } from 'lucide-react';
 import { useStore } from '@/components/StoreProvider';
 import { formatInr, formatShortDate, ORDER_STATUS_LABEL } from '@/lib/format';
+import {
+  fetchMyOrders,
+  loginWithEmail,
+  logoutUser,
+  registerWithEmail,
+} from '@/lib/spark-store';
 import { Order } from '@/types';
 
 export default function AccountPage() {
@@ -19,10 +25,13 @@ export default function AccountPage() {
   const [orders, setOrders] = useState<Order[]>([]);
 
   useEffect(() => {
-    if (!user) return;
-    fetch('/api/orders', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { orders: [] }))
-      .then((data) => setOrders(data.orders || []));
+    if (!user) {
+      setOrders([]);
+      return;
+    }
+    fetchMyOrders(user.id)
+      .then(setOrders)
+      .catch(() => setOrders([]));
   }, [user]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -30,31 +39,22 @@ export default function AccountPage() {
     setLoading(true);
     setError('');
     try {
-      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-      const payload =
-        mode === 'login' ? { email, password } : { fullName, email, phone, password };
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Authentication failed.');
-      } else {
-        setUser(data.user);
-        showToast(`Welcome, ${data.user.fullName}`, 'gold');
-        setPassword('');
-      }
-    } catch {
-      setError('Unable to reach server.');
+      const signedIn =
+        mode === 'login'
+          ? await loginWithEmail(email, password)
+          : await registerWithEmail({ fullName, email, phone, password });
+      setUser(signedIn);
+      showToast(`Welcome, ${signedIn.fullName}`, 'gold');
+      setPassword('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setLoading(false);
     }
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await logoutUser();
     setUser(null);
     setOrders([]);
     showToast('Signed out successfully', 'emerald');
@@ -235,7 +235,7 @@ export default function AccountPage() {
               <input
                 type="password"
                 required
-                minLength={mode === 'register' ? 8 : 1}
+                minLength={mode === 'register' ? 6 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="luxury-input"

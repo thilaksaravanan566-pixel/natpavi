@@ -1,9 +1,109 @@
 rules_version = '2';
 
+// NATPAVI BOUTIQUE — Firebase Spark (Free Plan) Security Rules
+// Protects customer PII and strictly restricts admin writes to verified roles.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // All storefront and admin reads/writes flow through authenticated Next.js
-    // server routes using the Firebase Admin SDK (which bypasses client rules).
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // 1. Public Storefront Catalog (Read by all, write by admins only)
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 2. User Profiles (Role escalation strictly blocked)
+    match /profiles/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      // Customers may only create their own profile with role == 'customer'
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'customer'
+        && request.resource.data.id == userId;
+      // Customers may update name/phone, never their role
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.id == resource.data.id
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 3. Orders (Private customer PII — never publicly readable)
+    match /orders/{orderId} {
+      allow create: if request.resource.data.orderNumber is string
+        && request.resource.data.customerName is string
+        && request.resource.data.customerEmail is string
+        && request.resource.data.totalInr is number
+        && request.resource.data.totalInr >= 0
+        && request.resource.data.paymentMethod in ['cod', 'razorpay']
+        && request.resource.data.orderStatus in ['placed', 'confirmed']
+        && request.resource.data.paymentStatus in ['pending', 'cod_pending']
+        && (
+          request.resource.data.customerId == null
+          || (isSignedIn() && request.resource.data.customerId == request.auth.uid)
+        );
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // 4. Non-PII Order Tracking Summary (Keyed by orderNumber; no name/email/phone/address)
+    match /order_tracking/{orderNumber} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly([
+          'orderNumber', 'orderStatus', 'paymentStatus', 'paymentMethod',
+          'totalInr', 'trackingNumber', 'createdAt', 'updatedAt',
+          'city', 'state', 'itemCount'
+        ])
+        && request.resource.data.orderNumber == orderNumber;
+      allow update, delete: if isAdmin();
+    }
+
+    // 5. Newsletter & Contact Forms (Write-only for visitors; read by admins only)
+    match /newsletter_subscribers/{subId} {
+      allow create: if request.resource.data.email is string
+        && request.resource.data.email.size() >= 5
+        && request.resource.data.email.size() <= 160;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /contact_messages/{msgId} {
+      allow create: if request.resource.data.name is string
+        && request.resource.data.email is string
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 2000;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Deny everything else by default
     match /{document=**} {
       allow read, write: if false;
     }
